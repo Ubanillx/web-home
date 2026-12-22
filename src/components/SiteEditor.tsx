@@ -55,7 +55,7 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
             })
           return
         }
-        const metaRes = await fetch(`/__lan/meta?url=${encodeURIComponent(address)}`, {
+        const metaRes = await fetch(`/api/lan/meta?url=${encodeURIComponent(address)}`, {
           signal: controller.signal,
         })
         if (!metaRes.ok || !metaRes.headers.get('content-type')?.includes('application/json'))

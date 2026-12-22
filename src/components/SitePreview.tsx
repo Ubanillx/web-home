@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { canEmbed, type Site } from '@/config/sites'
 import { SiteBadge } from './SiteBadge'
+import { useHydrated } from './useHydrated'
 
 export function SitePreview({ site }: { site: Site }) {
   return canEmbed(site) ? (
@@ -16,7 +17,8 @@ export function SitePreview({ site }: { site: Site }) {
 
 function LivePreview({ site }: { site: Site }) {
   const pane = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(() => !window.IntersectionObserver)
+  const hydrated = useHydrated()
+  const [visible, setVisible] = useState(false)
   const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     const node = pane.current!
@@ -44,7 +46,7 @@ function LivePreview({ site }: { site: Site }) {
   }, [])
   return (
     <div className="preview" ref={pane} data-loaded={loaded} inert>
-      {visible && (
+      {hydrated && (visible || !window.IntersectionObserver) && (
         <iframe
           data-workbench-site=""
           title={site.name + '预览'}

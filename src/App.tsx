@@ -1,4 +1,7 @@
+'use client'
+
 import { useCallback, useEffect, useState } from 'react'
+import { useHydrated } from '@/components/useHydrated'
 import { Theme } from '@radix-ui/themes'
 import { canEmbed, createId, openWindow, siteGroups, type Site } from '@/config/sites'
 import { closeTab, keepTabs, initialWorkspace, readWorkspace, saveWorkspace } from '@/workspace'
@@ -9,7 +12,17 @@ import { QuickSwitch } from '@/components/QuickSwitch'
 import { BatchFeedback } from '@/components/BatchFeedback'
 
 export default function App() {
-  const [state, setState] = useState(readWorkspace)
+  const hydrated = useHydrated()
+  if (hydrated && window.frameElement?.hasAttribute('data-workbench-site')) {
+    return <p>该网址指向当前导航页本身，请换一个网址。</p>
+  }
+
+  // Remount once after hydration so saved tabs and theme initialize together.
+  return <Workbench key={hydrated ? 'browser' : 'server'} hydrated={hydrated} />
+}
+
+function Workbench({ hydrated }: { hydrated: boolean }) {
+  const [state, setState] = useState(hydrated ? readWorkspace : initialWorkspace)
   const [fullscreen, setFullscreen] = useState(false)
   const [quick, setQuick] = useState(false)
   const [editor, setEditor] = useState<Site | 'new' | null>(null)
@@ -22,7 +35,9 @@ export default function App() {
   const opened = tabs.map((id) => byId.get(id)!)
   const current = active ? byId.get(active) : undefined
 
-  useEffect(() => saveWorkspace(state), [state])
+  useEffect(() => {
+    if (hydrated) saveWorkspace(state)
+  }, [hydrated, state])
   const shortcut = useCallback((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||

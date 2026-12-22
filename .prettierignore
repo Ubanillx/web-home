@@ -1,3 +1,6 @@
+.next/
+next-env.d.ts
+.pnpm-store/
 pnpm-lock.yaml
 node_modules
 dist

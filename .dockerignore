@@ -1,3 +1,5 @@
+.next/
+next-env.d.ts
 .git
 node_modules
 dist

@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { renderToString } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import App from '@/App'
@@ -23,6 +25,36 @@ const home = () => tab('首页')
 const jenkins = 'Jenkins CI'
 const gitlab = 'GitLab 代码库'
 const edit = (name: string) => button('编辑 ' + name)
+
+it('首屏使用确定的默认值，水合后再恢复已保存的主题和标签', () => {
+  const saved = { theme: 'light', tabs: ['jenkins'], active: 'jenkins' }
+  localStorage.setItem('web-home:v1', JSON.stringify(saved))
+  const getItem = vi.spyOn(Storage.prototype, 'getItem')
+  const setItem = vi.spyOn(Storage.prototype, 'setItem')
+  const app = (
+    <StrictMode>
+      <App />
+    </StrictMode>
+  )
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(app)
+  expect(getItem).not.toHaveBeenCalled()
+  expect(container.querySelector('.radix-themes')).toHaveClass('dark')
+  expect(container.querySelectorAll('article')).toHaveLength(8)
+  expect(container.querySelector('iframe')).toBeNull()
+  document.body.append(container)
+  const onRecoverableError = vi.fn()
+  const error = vi.spyOn(console, 'error')
+  render(app, { container, hydrate: true, onRecoverableError })
+  expect(onRecoverableError).not.toHaveBeenCalled()
+  expect(error).not.toHaveBeenCalled()
+  expect(container.querySelector('.radix-themes')).toHaveClass('light')
+  expect(tab(jenkins)).toHaveAttribute('aria-selected', 'true')
+  expect(setItem).toHaveBeenCalled()
+  for (const [key, value] of setItem.mock.calls) {
+    if (key === 'web-home:v1') expect(JSON.parse(value)).toMatchObject(saved)
+  }
+})
 
 it('首屏展示八个站点，支持多选分类、名称、地址与描述筛选并可清空', async () => {
   const { user } = setup()

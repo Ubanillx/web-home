@@ -11,7 +11,7 @@ pipeline {
     }
     parameters {
         choice(name: 'ACTION', choices: ['deploy', 'build-only', 'rollback'], description: '构建并发布、仅构建或回滚到上一版')
-        choice(name: 'DEPLOY_ENV', choices: ['prod', 'test', 'dev'], description: '前端构建环境，发布地址由下方参数指定')
+        choice(name: 'DEPLOY_ENV', choices: ['prod', 'test', 'dev'], description: '应用构建环境，发布地址由下方参数指定')
         string(name: 'DEPLOY_HOST', defaultValue: params.DEPLOY_HOST ?: '192.168.3.253', trim: true, description: 'SSH 主机')
         string(name: 'DEPLOY_PORT', defaultValue: params.DEPLOY_PORT ?: '22', trim: true, description: 'SSH 端口')
         string(name: 'DEPLOY_DIR', defaultValue: params.DEPLOY_DIR ?: '/opt/1panel/www/sites/web-home', trim: true, description: '宿主机站点目录')
@@ -28,6 +28,7 @@ pipeline {
             steps {
                 dir('reports') { deleteDir() }
                 dir('release') { deleteDir() }
+                dir('.next') { deleteDir() }
                 checkout scm
                 script {
                     env.ACTION = params.ACTION ?: 'deploy'
@@ -77,9 +78,19 @@ pipeline {
                         echo 'Node.js >= 24 with Corepack or Docker is required' >&2
                         exit 1
                     fi
-                    test -s dist/index.html
+                    root=.next/standalone
+                    test -s "$root/server.js"
+                    test -s "$root/.next/BUILD_ID"
+                    test -d "$root/.next/static"
+                    test -s "$root/public/brand/topmax-logo.svg"
+                    test -s "$root/public/demo/jenkins.html"
+                    test -f "$root/node_modules/next/package.json"
+                    echo "environment=$DEPLOY_ENV" > "$root/RELEASE.txt"
+                    echo "commit=$GIT_SHA" >> "$root/RELEASE.txt"
+                    echo "build=$BUILD_NUMBER" >> "$root/RELEASE.txt"
                     mkdir -p release
-                    tar -czf "$ARCHIVE_PATH" -C dist .
+                    # Include dotfiles and relative pnpm links, including node_modules/.pnpm.
+                    tar -czf "$ARCHIVE_PATH" -C "$root" .
                     cd release
                     archive=$(basename "$ARCHIVE_PATH")
                     sha256sum "$archive" > "$archive.sha256"
@@ -103,8 +114,8 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    response=$(curl -fsS --max-time 10 "$PUBLIC_HEALTH_URL")
-                    if [ "$response" != ok ]; then
+                    response=$(curl -fsS --max-time 10 -w '%{http_code}' "$PUBLIC_HEALTH_URL")
+                    if [ "$response" != ok200 ]; then
                         echo 'Unexpected health check response, expected ok' >&2
                         exit 1
                     fi

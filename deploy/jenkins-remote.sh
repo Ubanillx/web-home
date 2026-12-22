@@ -78,6 +78,32 @@ fi
 mkdir -p releases
 work=$(mktemp -d .publish.XXXXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
+is_app() {
+  [[ -d $1 && ! -L $1 && -s $1/server.js && -f $1/server.js && ! -L $1/server.js &&
+     -s $1/.next/BUILD_ID && -d $1/.next/static && -s $1/node_modules/next/package.json &&
+     -s $1/public/brand/topmax-logo.svg && -s $1/public/demo/jenkins.html && -s $1/RELEASE.txt ]]
+}
+
+switch_to() {
+  ln -s -- "$1" "$work/current"
+  mv -Tf -- "$work/current" current
+  echo "current -> $1"
+}
+
+restart_and_check() {
+  sudo -n /bin/systemctl restart web-home.service || return 1
+  local deadline=$((SECONDS + 20))
+  while (( SECONDS < deadline )); do
+    if [[ $(curl -fs --noproxy '*' --max-time 1 -w '%{http_code}' http://127.0.0.1:3010/healthz) == ok200 ]] &&
+      sudo -n /bin/systemctl is-active web-home.service; then
+      return 0
+    fi
+    if (( SECONDS < deadline )); then sleep 1; fi
+  done
+  echo 'web-home failed its local health check' >&2
+  return 1
+}
+
 if [[ $action == deploy ]]; then
   (
     cd "$upload"
@@ -87,61 +113,68 @@ if [[ $action == deploy ]]; then
   )
   mkdir "$work/site"
   tar -xzf "$upload/$archive" --no-same-owner -C "$work/site"
-  if [[ ! -s $work/site/index.html || ! -f $work/site/index.html || -L $work/site/index.html ]]; then
-    echo 'Release requires a nonempty index.html' >&2
+  if ! is_app "$work/site"; then
+    echo 'Standalone release is incomplete' >&2
     exit 1
   fi
   next="releases/${archive%.tar.gz}"
   if [[ -e $next || -L $next ]]; then
-    # Only accept retries of an identical release. Never replace a live directory.
-    [[ -d $next && ! -L $next ]]
-    diff -qr --no-dereference "$work/site" "$next"
+    # Runtime cache files may differ when the same artifact is retried.
+    is_app "$next"
+    cmp "$upload/$archive.sha256" "$next/.archive.sha256"
   else
-    # OpenResty may read the mounted directory under a different UID.
-    chmod -R u+rwX,go+rX,go-w "$work/site"
-    # tar restores the build timestamp of dist/. Order releases by publication time.
-    touch "$work/site"
+    cp -- "$upload/$archive.sha256" "$work/site/.archive.sha256"
     mv -T -- "$work/site" "$next"
   fi
-fi
-
-ordered=$(find releases -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
-releases=()
-while IFS= read -r path; do
-  [[ $path =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || continue
-  [[ -s $path/index.html && -f $path/index.html && ! -L $path/index.html ]] || continue
-  releases+=("$path")
-done <<< "$ordered"
-
-if [[ $action == rollback ]]; then
-  next=''
-  for path in "${releases[@]}"; do
-    if [[ $path != "$active" ]]; then
-      next=$path
-      break
-    fi
-  done
-  if [[ -z $active || -z $next ]]; then
-    echo 'No previous release available' >&2
+else
+  next=$(readlink previous || true)
+  if [[ -z $active || $next == "$active" || ! $next =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || ! is_app "$next"; then
+    echo 'No previous standalone release available' >&2
     exit 1
   fi
 fi
 
-# Resolve the link relative to the site root in both host and container namespaces.
-ln -s -- "$next" "$work/current"
-mv -Tf -- "$work/current" current
-echo "current -> $next"
+switch_to "$next"
+if ! restart_and_check; then
+  if [[ -n $active && $active != "$next" ]]; then
+    switch_to "$active"
+    if is_app "$active"; then
+      restart_and_check || { echo 'Previous release failed to recover' >&2; exit 1; }
+    else
+      # On the first migration OpenResty can still serve the restored static site.
+      echo 'Restored static release' >&2
+    fi
+  elif [[ -z $active ]]; then
+    unlink current
+  fi
+  exit 1
+fi
+
+if [[ -n $active && $active != "$next" ]] && is_app "$active"; then
+  ln -s -- "$active" "$work/previous"
+  mv -Tf -- "$work/previous" previous
+fi
 
 if [[ $action == deploy ]]; then
+  # Keep the previous healthy target first, even after a rollback or a failed build.
+  previous=$(readlink previous || true)
   retained=1
-  for path in "${releases[@]}"; do
-    [[ $path != "$next" ]] || continue
+  if (( keep > 1 )) && [[ $previous =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && $previous != "$next" ]] && is_app "$previous"; then
+    ((retained += 1))
+  else
+    previous=''
+    if [[ -L previous ]]; then unlink previous; fi
+  fi
+  ordered=$(find releases -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -nr | cut -d' ' -f2-)
+  while IFS= read -r path; do
+    [[ $path =~ ^releases/[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || continue
+    [[ $path != "$next" && $path != "$previous" && -f $path/.archive.sha256 ]] || continue
     if (( retained < keep )); then
       ((retained += 1))
     else
       [[ $(readlink current) != "$path" ]] || exit 1
       rm -rf -- "$path"
     fi
-  done
+  done <<< "$ordered"
 fi
 REMOTE

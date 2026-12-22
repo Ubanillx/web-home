@@ -40,6 +40,10 @@ export declare function probeWebEndpoint(
   port: number,
   options?: { tcpTimeoutMs?: number; httpTimeoutMs?: number; signal?: AbortSignal },
 ): Promise<LanSiteMeta | null>
+export declare function fetchLanFavicon(
+  targetUrl: string,
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<{ contentType: string; body: Buffer } | null>
 export declare function handleLanRequest(
   req: IncomingMessage,
   res: ServerResponse,

@@ -1,0 +1,21 @@
+[Unit]
+Description=TOPMAX Web Home (Next.js)
+After=network.target
+ConditionPathExists=/opt/1panel/www/sites/web-home/current/server.js
+
+[Service]
+Type=simple
+User=web-home
+Group=web-home
+WorkingDirectory=/opt/1panel/www/sites/web-home/current
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3010
+ExecStart=/usr/bin/node /opt/1panel/www/sites/web-home/current/server.js
+Restart=always
+RestartSec=2s
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

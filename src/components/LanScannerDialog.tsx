@@ -73,7 +73,7 @@ export function LanScannerDialog({ sites, open, onOpenChange, onAddSites, onOpen
       return
     }
     const controller = new AbortController()
-    fetch('/__lan/info', { signal: controller.signal })
+    fetch('/api/lan/info', { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) {
           throw new Error('unavailable')
@@ -102,7 +102,7 @@ export function LanScannerDialog({ sites, open, onOpenChange, onAddSites, onOpen
     const query = new URLSearchParams()
     if (subnet.trim()) query.set('subnet', subnet.trim())
     if (ports.trim()) query.set('ports', ports.trim())
-    const source = new EventSource(`/__lan/scan?${query.toString()}`)
+    const source = new EventSource(`/api/lan/scan?${query.toString()}`)
     sourceRef.current = source
     setScanning(true)
 

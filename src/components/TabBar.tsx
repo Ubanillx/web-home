@@ -25,6 +25,7 @@ import { openWindow, type Site } from '@/config/sites'
 import { ConfigDialog } from './ConfigDialog'
 import { SiteBadge } from './SiteBadge'
 import { useScrollEdges } from './useScrollEdges'
+import { useHydrated } from './useHydrated'
 
 type Navigation = {
   opened: Site[]
@@ -45,10 +46,6 @@ type BarProps = Navigation & {
   dark: boolean
   toggleTheme: () => void
 }
-
-const isMac =
-  typeof navigator !== 'undefined' &&
-  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
 
 function SwitchMenu({
   opened,
@@ -220,6 +217,8 @@ function Refresh({ refresh }: Pick<Navigation, 'refresh'>) {
 
 export function TabBar(props: BarProps) {
   const { current, opened, dark, fullscreen } = props
+  const isMac =
+    useHydrated() && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
   const more = useRef<HTMLButtonElement>(null)
   const [confirming, setConfirming] = useState(false)
   const [configOpen, setConfigOpen] = useState(false)

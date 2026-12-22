@@ -1,0 +1,1 @@
+web-home ALL=(root) NOPASSWD: /bin/systemctl restart web-home.service, /bin/systemctl status web-home.service, /bin/systemctl is-active web-home.service

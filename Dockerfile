@@ -11,8 +11,11 @@ RUN case "$BUILD_MODE" in \
     *) echo "Invalid BUILD_MODE" >&2; exit 1 ;; \
     esac
 
-FROM nginx:alpine
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist/ /usr/share/nginx/html/
-EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O - http://127.0.0.1/healthz || exit 1
+FROM node:24-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=build --chown=node:node /app/.next/standalone/ ./
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD ["node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(async r => { if (r.status !== 200 || await r.text() !== 'ok') process.exitCode = 1 }).catch(() => process.exitCode = 1)"]
+CMD ["node", "server.js"]

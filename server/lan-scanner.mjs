@@ -475,6 +475,24 @@ function sendSse(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 
+export async function fetchLanFavicon(targetUrl, options = {}) {
+  const response = await requestLanUrl(targetUrl, {
+    timeoutMs: options.timeoutMs ?? 2000,
+    maxBytes: MAX_FAVICON_BYTES,
+    signal: options.signal,
+  })
+  const contentType = String(response.headers['content-type'] || '')
+  const lower = contentType.toLowerCase()
+  const allowedType = lower.startsWith('image/') || lower.includes('svg') || lower.includes('icon')
+  if (response.status >= 400 || !response.body.length || !allowedType) {
+    return null
+  }
+  return {
+    contentType,
+    body: response.body,
+  }
+}
+
 export async function handleLanRequest(req, res) {
   const urlString = req.url || ''
   if (!urlString.startsWith('/__lan/')) return false
