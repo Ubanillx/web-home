@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'docker-linux' }
     triggers {
         githubPush()
     }
@@ -35,11 +35,11 @@ pipeline {
                     if (!(env.ACTION in ['deploy', 'build-only', 'rollback'])) { error('Invalid ACTION') }
                     if (!(env.DEPLOY_ENV in ['prod', 'test', 'dev'])) { error('Invalid DEPLOY_ENV') }
 
-                    env.TARGET_HOST = params.DEPLOY_HOST
-                    env.TARGET_PORT = params.DEPLOY_PORT
-                    env.TARGET_DIR = params.DEPLOY_DIR
-                    env.KEEP_RELEASES = params.KEEP_RELEASES
-                    env.PUBLIC_HEALTH_URL = params.PUBLIC_HEALTH_URL
+                    env.TARGET_HOST = params.DEPLOY_HOST ?: '192.168.3.253'
+                    env.TARGET_PORT = params.DEPLOY_PORT ?: '22'
+                    env.TARGET_DIR = params.DEPLOY_DIR ?: '/opt/1panel/www/sites/web-home'
+                    env.KEEP_RELEASES = params.KEEP_RELEASES ?: '5'
+                    env.PUBLIC_HEALTH_URL = params.PUBLIC_HEALTH_URL ?: 'http://192.168.3.253/healthz'
                     if (env.ACTION != 'build-only' && !env.PUBLIC_HEALTH_URL.startsWith('http://') && !env.PUBLIC_HEALTH_URL.startsWith('https://')) {
                         error('PUBLIC_HEALTH_URL must start with http:// or https://')
                     }
@@ -72,10 +72,7 @@ pipeline {
                     if command -v node >/dev/null && node -e 'process.exit(parseInt(process.versions.node) >= 24 ? 0 : 1)' && corepack --version >/dev/null 2>&1; then
                         sh -eu -c "$build"
                     elif command -v docker >/dev/null; then
-                        docker run --rm -u "$(id -u):$(id -g)" \\
-                            -v "$WORKSPACE:/workspace" -w /workspace \\
-                            -e CI -e DEPLOY_ENV -e SKIP_TESTS \\
-                            node:24-alpine sh -eu -c "$build"
+                        docker run --rm -u "$(id -u):$(id -g)" -v "$WORKSPACE:/workspace" -w /workspace -e CI -e DEPLOY_ENV -e SKIP_TESTS node:24-alpine sh -eu -c "$build"
                     else
                         echo 'Node.js >= 24 with Corepack or Docker is required' >&2
                         exit 1
@@ -93,7 +90,7 @@ pipeline {
             when { expression { env.ACTION != 'build-only' } }
             steps {
                 withCredentials([sshUserPrivateKey(
-                    credentialsId: params.SSH_CREDENTIAL_ID,
+                    credentialsId: params.SSH_CREDENTIAL_ID ?: 'web-home-deploy-ssh',
                     keyFileVariable: 'SSH_KEY_FILE',
                     usernameVariable: 'SSH_USER'
                 )]) {
