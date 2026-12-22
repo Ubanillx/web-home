@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CMDB 资产台账</title>
+    <link rel="icon" href="/demo/icons/cmdb.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="cmdb dark">
+    <header>
+      <img src="/demo/icons/cmdb.svg" alt="" /><strong>CMDB</strong><span>机房总览</span
+      ><input type="search" aria-label="筛选机柜或主机" placeholder="筛选机柜或主机" />
+    </header>
+    <main>
+      <div class="summary">华东 · 一号机房 <span>63 / 64 在线</span></div>
+      <div class="racks">
+        <section>
+          A-01
+          <div>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i>
+          </div>
+        </section>
+        <section>
+          A-02
+          <div>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i>
+          </div>
+        </section>
+        <section>
+          B-01
+          <div>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i>
+          </div>
+        </section>
+        <section>
+          B-02
+          <div>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+            ><i></i><i></i><i></i><i></i>
+          </div>
+        </section>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>主机</th>
+              <th>机柜</th>
+              <th>地址</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-item>
+              <td>k8s-worker-01</td>
+              <td>A-01</td>
+              <td>192.168.1.101</td>
+              <td><span class="tag green">在线</span></td>
+            </tr>
+            <tr data-item>
+              <td>k8s-worker-02</td>
+              <td>A-01</td>
+              <td>192.168.1.102</td>
+              <td><span class="tag green">在线</span></td>
+            </tr>
+            <tr data-item>
+              <td>db-primary-01</td>
+              <td>A-02</td>
+              <td>192.168.1.200</td>
+              <td><span class="tag green">在线</span></td>
+            </tr>
+            <tr data-item>
+              <td>db-replica-01</td>
+              <td>B-01</td>
+              <td>192.168.1.201</td>
+              <td><span class="tag green">在线</span></td>
+            </tr>
+            <tr data-item>
+              <td>storage-02</td>
+              <td>B-02</td>
+              <td>192.168.1.214</td>
+              <td><span class="tag orange">维护中</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

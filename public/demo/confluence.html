@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confluence 知识库</title>
+    <link rel="icon" href="/demo/icons/confluence.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="confluence">
+    <header>
+      <img src="/demo/icons/confluence.svg" alt="" /><strong>Confluence</strong><span>研发空间</span
+      ><input type="search" aria-label="在本文中搜索" placeholder="在本文中搜索" />
+    </header>
+    <main>
+      <div class="docs">
+        <aside>
+          <strong>团队文档</strong><a href="#start">接入指南</a><a href="#structure">架构规范</a
+          ><a href="#api">接口契约</a><a href="#list">发布清单</a>
+        </aside>
+        <article>
+          <h1>前端工程接入规范</h1>
+          <p>平台研发组 · 第 8 版</p>
+          <section data-item id="start">
+            <h2>开始接入</h2>
+            在开发环境完成身份认证，申请项目权限，并配置本地服务地址。
+            <blockquote>首次接入请先在测试环境验证账号与访问权限。</blockquote>
+          </section>
+          <section data-item id="structure">
+            <h2>架构规范</h2>
+            按业务模块组织页面与数据请求，共享组件统一维护主题与交互。
+          </section>
+          <section data-item id="api">
+            <h2>接口契约</h2>
+            请求需携带追踪标识，响应应包含业务状态和明确的错误信息。
+          </section>
+          <section data-item id="list">
+            <h2>发布清单</h2>
+            核对版本号、回滚方案与值班人，灰度验证通过后再全量发布。
+          </section>
+        </article>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

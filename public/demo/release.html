@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>发布审批台</title>
+    <link rel="icon" href="/demo/icons/release.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="release">
+    <header>
+      <img src="/demo/icons/release.svg" alt="" /><strong>发布审批台</strong><span>生产变更</span
+      ><input type="search" aria-label="搜索单号或服务" placeholder="搜索单号或服务" />
+    </header>
+    <main>
+      <nav>
+        <button type="button" aria-pressed="true" data-filter="">全部</button
+        ><button type="button" aria-pressed="false" data-filter="待审批">待审批</button
+        ><button type="button" aria-pressed="false" data-filter="已上线">已上线</button>
+      </nav>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>变更单</th>
+              <th>变更内容</th>
+              <th>负责人</th>
+              <th>计划时间</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-item>
+              <td>CHG-9041</td>
+              <td>订单服务灰度发布</td>
+              <td>陈晨</td>
+              <td>20:30</td>
+              <td><span class="tag orange">待审批</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9040</td>
+              <td>网关证书轮换</td>
+              <td>林浩</td>
+              <td>19:00</td>
+              <td><span class="tag orange">待审批</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9039</td>
+              <td>前端聚合页升级</td>
+              <td>赵思远</td>
+              <td>17:30</td>
+              <td><span class="tag green">已上线</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9038</td>
+              <td>支付回调优化</td>
+              <td>周晗</td>
+              <td>15:40</td>
+              <td><span class="tag green">已上线</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9037</td>
+              <td>报表服务扩容</td>
+              <td>许睿</td>
+              <td>14:00</td>
+              <td><span class="tag green">已上线</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9036</td>
+              <td>商品索引重建</td>
+              <td>姜彤</td>
+              <td>11:30</td>
+              <td><span class="tag green">已上线</span></td>
+            </tr>
+            <tr data-item>
+              <td>CHG-9035</td>
+              <td>库存同步任务</td>
+              <td>刘洋</td>
+              <td>09:50</td>
+              <td><span class="tag green">已上线</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

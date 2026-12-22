@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+reports
+release
+coverage
+.ci
+.oil-ui/
+.pnpm-store
+.env*.local
+*.log

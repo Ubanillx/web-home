@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jenkins CI</title>
+    <link rel="icon" href="/demo/icons/jenkins.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="jenkins">
+    <header>
+      <img src="/demo/icons/jenkins.svg" alt="" /><strong>Jenkins</strong><span>构建流水线</span
+      ><input type="search" aria-label="筛选任务或分支" placeholder="筛选任务或分支" />
+    </header>
+    <main>
+      <nav>
+        <button type="button" aria-pressed="true" data-filter="">全部</button
+        ><button type="button" aria-pressed="false" data-filter="成功">成功</button
+        ><button type="button" aria-pressed="false" data-filter="构建中">构建中</button
+        ><button type="button" aria-pressed="false" data-filter="失败">失败</button>
+      </nav>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>任务名称</th>
+              <th>分支</th>
+              <th>最近构建</th>
+              <th>耗时</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-item>
+              <td>web-home</td>
+              <td>main</td>
+              <td>#1042</td>
+              <td>1m 28s</td>
+              <td><span class="tag green">成功</span></td>
+            </tr>
+            <tr data-item>
+              <td>gateway</td>
+              <td>release</td>
+              <td>#813</td>
+              <td>46s</td>
+              <td><span class="tag blue">构建中</span></td>
+            </tr>
+            <tr data-item>
+              <td>order-service</td>
+              <td>main</td>
+              <td>#726</td>
+              <td>2m 10s</td>
+              <td><span class="tag green">成功</span></td>
+            </tr>
+            <tr data-item>
+              <td>billing-api</td>
+              <td>main</td>
+              <td>#512</td>
+              <td>58s</td>
+              <td><span class="tag green">成功</span></td>
+            </tr>
+            <tr data-item>
+              <td>frontend-kit</td>
+              <td>develop</td>
+              <td>#481</td>
+              <td>1m 24s</td>
+              <td><span class="tag green">成功</span></td>
+            </tr>
+            <tr data-item>
+              <td>auth-core</td>
+              <td>test</td>
+              <td>#375</td>
+              <td>52s</td>
+              <td><span class="tag red">失败</span></td>
+            </tr>
+            <tr data-item>
+              <td>data-sync</td>
+              <td>main</td>
+              <td>#261</td>
+              <td>3m 07s</td>
+              <td><span class="tag green">成功</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

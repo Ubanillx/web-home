@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+reports/
+release/
+.ci/
+.oil-ui/
+.pnpm-store/
+.env*.local
+*.tsbuildinfo
+*.log
+.DS_Store
+.vscode/
+.idea/

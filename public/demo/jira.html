@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jira 项目看板</title>
+    <link rel="icon" href="/demo/icons/jira.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="jira">
+    <header>
+      <img src="/demo/icons/jira.svg" alt="" /><strong>Jira</strong><span>Sprint 24</span
+      ><input type="search" aria-label="筛选任务或负责人" placeholder="筛选任务或负责人" />
+    </header>
+    <main>
+      <div class="summary">工作台体验升级<span>12 月 09 日 — 12 月 22 日</span></div>
+      <div class="board">
+        <section>
+          <h2>待处理 <small>3</small></h2>
+          <article data-item>
+            统一搜索入口
+            <footer>WEB-249 <span>陈晨</span></footer>
+          </article>
+          <article data-item>
+            优化弱网加载状态
+            <footer>WEB-248 <span>林浩</span></footer>
+          </article>
+          <article data-item>
+            整理主题设计规范
+            <footer>WEB-247 <span>刘洋</span></footer>
+          </article>
+        </section>
+        <section>
+          <h2>进行中 <small>3</small></h2>
+          <article data-item>
+            首页实时预览
+            <footer>WEB-246 <span>林浩</span></footer>
+          </article>
+          <article data-item>
+            灰度流量切分
+            <footer>WEB-245 <span>刘洋</span></footer>
+          </article>
+          <article data-item>
+            标签页键盘操作
+            <footer>WEB-244 <span>陈晨</span></footer>
+          </article>
+        </section>
+        <section>
+          <h2>已完成 <small>3</small></h2>
+          <article data-item>
+            Jenkins 流水线
+            <footer>WEB-243 <span>刘洋</span></footer>
+          </article>
+          <article data-item>
+            网页全屏控制
+            <footer>WEB-242 <span>陈晨</span></footer>
+          </article>
+          <article data-item>
+            跨端布局验收
+            <footer>WEB-241 <span>林浩</span></footer>
+          </article>
+        </section>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#1364dc"/><path id="wave" d="M4 22Q9 12 17 17L26 21L23 27L13 22Q11 21 9 25Z" fill="white"/><use href="#wave" transform="rotate(180 16 16)" opacity=".8"/></svg>

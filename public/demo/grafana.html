@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grafana 监控大盘</title>
+    <link rel="icon" href="/demo/icons/grafana.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="grafana dark">
+    <header>
+      <img src="/demo/icons/grafana.svg" alt="" /><strong>Grafana</strong><span>集群概览</span
+      ><input type="search" aria-label="筛选节点" placeholder="筛选节点" />
+    </header>
+    <main>
+      <div class="metrics">
+        <section>CPU 使用率<strong>34.2%</strong></section>
+        <section>内存占用<strong>61.8%</strong></section>
+        <section>请求速率<strong>2.84k/s</strong></section>
+        <section>可用性<strong>99.99%</strong></section>
+      </div>
+      <figure>
+        <figcaption>节点负载 <span>过去 1 小时</span></figcaption>
+        <svg viewBox="0 0 1000 300" role="img" aria-label="节点负载趋势">
+          <defs>
+            <linearGradient id="fill0" x2="0" y2="1">
+              <stop stop-color="#26dfad" stop-opacity=".4" />
+              <stop offset="1" stop-color="#26dfad" stop-opacity="0" />
+            </linearGradient>
+            <linearGradient id="fill1" x2="0" y2="1">
+              <stop stop-color="#4fa8ff" stop-opacity=".4" />
+              <stop offset="1" stop-color="#4fa8ff" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <g data-item data-node="worker-01">
+            <path
+              d="M0 217 L38 189 73 198 116 144 166 157 208 119 249 134 282 103 328 115 373 72 402 97 446 81 490 112 542 91 584 46 620 70 659 65 700 100 742 75 794 96 842 38 877 55 912 31 951 74 1000 51 V300 H0 Z"
+              fill="url(#fill0)"
+            />
+            <path
+              d="M0 217 L38 189 73 198 116 144 166 157 208 119 249 134 282 103 328 115 373 72 402 97 446 81 490 112 542 91 584 46 620 70 659 65 700 100 742 75 794 96 842 38 877 55 912 31 951 74 1000 51"
+              fill="none"
+              stroke="#26dfad"
+              stroke-width="5"
+            />
+          </g>
+          <g data-item data-node="worker-02">
+            <path
+              d="M0 260 L48 229 95 253 143 210 191 227 238 208 286 176 333 213 381 194 429 197 476 153 524 187 571 177 619 151 667 174 714 151 762 186 810 158 857 177 905 128 952 139 1000 102 V300 H0 Z"
+              fill="url(#fill1)"
+            />
+            <path
+              d="M0 260 L48 229 95 253 143 210 191 227 238 208 286 176 333 213 381 194 429 197 476 153 524 187 571 177 619 151 667 174 714 151 762 186 810 158 857 177 905 128 952 139 1000 102"
+              fill="none"
+              stroke="#4fa8ff"
+              stroke-width="5"
+            />
+          </g>
+        </svg>
+        <div class="times">
+          <span>14:00</span><span>14:15</span><span>14:30</span><span>14:45</span><span>15:00</span>
+        </div>
+        <footer><b>● worker-01</b><b>● worker-02</b></footer>
+      </figure>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

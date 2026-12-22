@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitLab 代码库</title>
+    <link rel="icon" href="/demo/icons/gitlab.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="gitlab dark">
+    <header>
+      <img src="/demo/icons/gitlab.svg" alt="" /><strong>GitLab</strong><span>合并请求</span
+      ><input type="search" aria-label="搜索项目或分支" placeholder="搜索项目或分支" />
+    </header>
+    <main>
+      <nav>
+        <button type="button" aria-pressed="true" data-filter="">全部</button
+        ><button type="button" aria-pressed="false" data-filter="待审核">待审核</button
+        ><button type="button" aria-pressed="false" data-filter="已合并">已合并</button>
+      </nav>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>项目</th>
+              <th>源分支</th>
+              <th>代码变更</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-item>
+              <td>platform / web-home</td>
+              <td><code>feat/gallery</code></td>
+              <td><b>+412</b> <em>−88</em></td>
+              <td><span class="tag violet">待审核</span></td>
+            </tr>
+            <tr data-item>
+              <td>infra / k8s-deploy</td>
+              <td><code>fix/worker</code></td>
+              <td><b>+93</b> <em>−12</em></td>
+              <td><span class="tag violet">待审核</span></td>
+            </tr>
+            <tr data-item>
+              <td>core / gateway-go</td>
+              <td><code>release/2.4</code></td>
+              <td><b>+218</b> <em>−43</em></td>
+              <td><span class="tag violet">待审核</span></td>
+            </tr>
+            <tr data-item>
+              <td>data / flink-jobs</td>
+              <td><code>main</code></td>
+              <td><b>+320</b> <em>−19</em></td>
+              <td><span class="tag green">已合并</span></td>
+            </tr>
+            <tr data-item>
+              <td>design / ui-kit</td>
+              <td><code>feat/tokens</code></td>
+              <td><b>+76</b> <em>−31</em></td>
+              <td><span class="tag green">已合并</span></td>
+            </tr>
+            <tr data-item>
+              <td>ops / metrics</td>
+              <td><code>fix/traces</code></td>
+              <td><b>+49</b> <em>−15</em></td>
+              <td><span class="tag green">已合并</span></td>
+            </tr>
+            <tr data-item>
+              <td>core / billing</td>
+              <td><code>fix/rounding</code></td>
+              <td><b>+25</b> <em>−4</em></td>
+              <td><span class="tag green">已合并</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>

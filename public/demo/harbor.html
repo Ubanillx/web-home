@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbor 镜像仓库</title>
+    <link rel="icon" href="/demo/icons/harbor.svg" />
+    <link rel="stylesheet" href="/demo/demo.css" />
+    <script defer src="/demo/demo.js"></script>
+  </head>
+  <body class="harbor dark">
+    <header>
+      <img src="/demo/icons/harbor.svg" alt="" /><strong>Harbor</strong><span>镜像仓库</span
+      ><input type="search" aria-label="搜索镜像或版本" placeholder="搜索镜像或版本" />
+    </header>
+    <main>
+      <div class="summary">production <span>7 个镜像 · 26 个版本</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>镜像名称</th>
+              <th>最新版本</th>
+              <th>大小</th>
+              <th>安全检查</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-item>
+              <td>prod/web-home</td>
+              <td><code>2.4.0</code></td>
+              <td>39 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>prod/api-gateway</td>
+              <td><code>1.9.2</code></td>
+              <td>84 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>base/node</td>
+              <td><code>24-alpine</code></td>
+              <td>48 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>ops/prometheus</td>
+              <td><code>v3.1</code></td>
+              <td>92 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>infra/nginx</td>
+              <td><code>1.27</code></td>
+              <td>24 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>data/collector</td>
+              <td><code>5.3.0</code></td>
+              <td>52 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+            <tr data-item>
+              <td>prod/auth</td>
+              <td><code>4.2.1</code></td>
+              <td>64 MB</td>
+              <td><span class="tag green">0 漏洞</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="empty" hidden>没有找到匹配内容</p>
+    </main>
+  </body>
+</html>
