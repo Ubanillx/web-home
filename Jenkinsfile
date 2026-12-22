@@ -114,8 +114,7 @@ pipeline {
     }
     post {
         always {
-            junit(allowEmptyResults: true, testResults: 'reports/junit.xml')
-            archiveArtifacts(artifacts: 'release/*.tar.gz,release/*.tar.gz.sha256', fingerprint: true, allowEmptyArchive: true)
+            archiveArtifacts(artifacts: 'release/*.tar.gz,release/*.tar.gz.sha256,reports/junit.xml', fingerprint: true, allowEmptyArchive: true)
         }
     }
 }

@@ -113,7 +113,7 @@ docker run --rm -p 8088:80 web-home:test
 
 ## Jenkins
 
-1. 使用 Linux 构建节点和来自 SCM 的流水线，分支选 `main`，脚本路径填 `Jenkinsfile`。需要 Declarative Pipeline、Git、GitHub、Credentials Binding、SSH Credentials 和 JUnit 插件。首次运行后，GitHub 的推送事件可触发 `githubPush()`。
+1. 使用 Linux 构建节点和来自 SCM 的流水线，分支选 `main`，脚本路径填 `Jenkinsfile`。需要 Declarative Pipeline、Git、GitHub、Credentials Binding 和 SSH Credentials 插件。流水线将测试报告 `reports/junit.xml` 作为构建产物归档。首次运行后，GitHub 的推送事件可触发 `githubPush()`。
 2. 构建优先使用节点上的 Node.js 24 或更高版本和 Corepack，项目推荐 Node.js 24.15 以上的 24.x 版本。缺少任一条件时，节点通过 Docker 以构建用户身份运行 `node:24-alpine`。两种方式都使用工作区内的 `.ci/` 缓存和项目指定的 pnpm。节点还需要 Git、tar、sha256sum、Bash、SSH、SCP 和 curl。
 3. 默认 `ACTION=deploy`、`DEPLOY_ENV=prod`。流水线按锁文件安装依赖，检查类型、代码和格式，运行测试，再构建并归档 `release/web-home-<环境>-<提交短哈希>-<构建号>.tar.gz` 和对应的 `.sha256`。`SKIP_TESTS` 可跳过测试。`ACTION=build-only` 在归档后结束。
 4. `DEPLOY_ENV` 选择 prod、test 或 dev 构建模式。发布目标由 `DEPLOY_HOST`、`DEPLOY_PORT`、`DEPLOY_DIR` 和 `PUBLIC_HEALTH_URL` 指定，默认发布到 `192.168.3.253:22` 的 `/opt/1panel/www/sites/web-home`。发布其他环境时请同时核对目标参数。使用 SSH 用户名和私钥凭据 `web-home-deploy-ssh`，也可以通过 `SSH_CREDENTIAL_ID` 指定。节点可设置 `KNOWN_HOSTS_FILE` 指向已核对的主机公钥文件，默认首次连接接受新主机公钥。
