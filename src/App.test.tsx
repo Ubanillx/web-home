@@ -1,11 +1,31 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import App from '@/App'
 import * as config from '@/config/env'
-import { defaultSites, validUrl } from '@/config/sites'
+import { validUrl } from '@/config/sites'
+import { defaultSites } from '@/test/demoSites'
+import { GET, PUT } from '@/app/api/directory/route'
+import { readDirectory, updateDirectory } from '../server/directory'
+
+beforeEach(() => {
+  const folder = mkdtempSync(join(tmpdir(), 'nav-test-'))
+  vi.stubEnv('NAV_DATA_DIR', folder)
+  onTestFinished(() => {
+    vi.unstubAllEnvs()
+    rmSync(folder, { recursive: true, force: true })
+  })
+  updateDirectory({ revision: 0, sites: defaultSites })
+  vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+    if (url !== '/api/directory') return new Response(null, { status: 404 })
+    return init?.method === 'PUT' ? PUT(new Request(location.origin + url, init)) : GET()
+  })
+})
 
 afterEach(() => {
   vi.useRealTimers()
@@ -16,7 +36,7 @@ afterEach(() => {
 
 function setup() {
   const user = userEvent.setup()
-  return { user, ...render(<App />) }
+  return { user, ...render(<App initialDirectory={readDirectory()} />) }
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -26,20 +46,76 @@ const jenkins = 'Jenkins CI'
 const gitlab = 'GitLab 代码库'
 const edit = (name: string) => button('编辑 ' + name)
 
-it('首屏使用确定的默认值，水合后再恢复已保存的主题和标签', () => {
-  const saved = { theme: 'light', tabs: ['jenkins'], active: 'jenkins' }
-  localStorage.setItem('web-home:v1', JSON.stringify(saved))
+it('默认跟随系统实时切换，手动选择只影响本机并可恢复自动模式', async () => {
+  const events = new EventTarget()
+  let dark = true
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...media,
+    media: query,
+    matches: query === '(prefers-color-scheme: dark)' && dark,
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  }))
+  const { user, container } = setup()
+  expect(container.firstElementChild).toHaveClass('dark')
+  dark = false
+  act(() => {
+    events.dispatchEvent(new Event('change'))
+  })
+  expect(container.firstElementChild).toHaveClass('light')
+  await user.click(screen.getByRole('switch'))
+  expect(container.firstElementChild).toHaveClass('dark')
+  await user.click(button('更多'))
+  await user.click(screen.getByRole('menuitem', { name: '跟随系统' }))
+  expect(container.firstElementChild).toHaveClass('light')
+  expect(readDirectory().revision).toBe(1)
+})
+
+it('并发编辑保留先保存的内容，提示旧页面重新核对', async () => {
+  const { user } = setup()
+  await user.click(edit(jenkins))
+  await user.type(screen.getByLabelText('名称'), '旧编辑')
+  const latest = { ...defaultSites[0]!, name: '已更新' }
+  updateDirectory({ revision: 1, sites: [latest] })
+  await user.click(button('保存'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('其他人已更新导航')
+  expect(button('保存')).toBeDisabled()
+  await user.click(button('取消'))
+  expect(button('已更新')).toBeVisible()
+  expect(readDirectory().sites).toEqual([latest])
+})
+
+it('拒绝将临时网址或重复 ID 保存到共享目录', async () => {
+  const site = defaultSites[0]!
+  for (const sites of [[{ ...site, temporary: true }], [site, site]]) {
+    const response = await fetch('/api/directory', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision: 1, sites }),
+    })
+    expect(response.status).toBe(400)
+  }
+  expect(readDirectory().sites).toEqual(defaultSites)
+})
+
+it('首屏使用确定的默认值，水合后只恢复已保存的标签', () => {
+  const saved = { tabs: ['jenkins'], active: 'jenkins' }
+  localStorage.setItem(
+    'web-home:v1',
+    JSON.stringify({ ...saved, theme: 'dark', sites: [defaultSites[0]] }),
+  )
   const getItem = vi.spyOn(Storage.prototype, 'getItem')
   const setItem = vi.spyOn(Storage.prototype, 'setItem')
   const app = (
     <StrictMode>
-      <App />
+      <App initialDirectory={readDirectory()} />
     </StrictMode>
   )
   const container = document.createElement('div')
   container.innerHTML = renderToString(app)
   expect(getItem).not.toHaveBeenCalled()
-  expect(container.querySelector('.radix-themes')).toHaveClass('dark')
+  expect(container.querySelector('.radix-themes')).toHaveClass('light')
   expect(container.querySelectorAll('article')).toHaveLength(8)
   expect(container.querySelector('iframe')).toBeNull()
   document.body.append(container)
@@ -52,7 +128,8 @@ it('首屏使用确定的默认值，水合后再恢复已保存的主题和标�
   expect(tab(jenkins)).toHaveAttribute('aria-selected', 'true')
   expect(setItem).toHaveBeenCalled()
   for (const [key, value] of setItem.mock.calls) {
-    if (key === 'web-home:v1') expect(JSON.parse(value)).toMatchObject(saved)
+    expect(key).toBe('web-home:v2')
+    expect(JSON.parse(value)).toEqual({ ...saved, sites: [] })
   }
 })
 
@@ -215,7 +292,7 @@ it('Ctrl+K、Cmd+K 和顶栏入口支持优先切换已开站点和键盘搜索'
 it('新增时校验输入，保存后重新挂载读回自定义站点、主题、已开及激活标签，再编辑与确认删除', async () => {
   const { user, unmount, container } = setup()
   await user.click(screen.getByRole('switch'))
-  expect(container.firstElementChild).toHaveClass('light')
+  expect(container.firstElementChild).toHaveClass('dark')
   await user.click(button(jenkins))
   await user.click(home())
   await user.click(button('添加网站'))
@@ -249,8 +326,8 @@ it('新增时校验输入，保存后重新挂载读回自定义站点、主题�
   await user.click(button('全部'))
   await user.click(button('运营台'))
   unmount()
-  const next = render(<App />)
-  expect(next.container.firstElementChild).toHaveClass('light')
+  const next = render(<App initialDirectory={readDirectory()} />)
+  expect(next.container.firstElementChild).toHaveClass('dark')
   expect(screen.getAllByRole('tab')).toHaveLength(3)
   expect(tab('运营台')).toHaveAttribute('aria-selected', 'true')
   await user.click(home())
@@ -264,7 +341,7 @@ it('新增时校验输入，保存后重新挂载读回自定义站点、主题�
   expect(screen.queryByText('运营台新版')).toBeNull()
   expect(screen.getAllByRole('tab')).toHaveLength(2)
   await user.click(screen.getByRole('switch'))
-  expect(next.container.firstElementChild).toHaveClass('dark')
+  expect(next.container.firstElementChild).toHaveClass('light')
 })
 
 it('编辑当前站点时失焦校验，切换为新窗口后关闭旧标签并持久化', async () => {
@@ -287,7 +364,7 @@ it('编辑当前站点时失焦校验，切换为新窗口后关闭旧标签并�
   expect(screen.queryByRole('tab', { name: jenkins })).toBeNull()
   expect(home()).toHaveAttribute('aria-selected', 'true')
   unmount()
-  render(<App />)
+  render(<App initialDirectory={readDirectory()} />)
   await user.click(button(jenkins))
   expect(open).toHaveBeenCalledWith('/demo/jenkins.html', '_blank', 'noopener,noreferrer')
   expect(button(jenkins).closest('article')?.querySelector('iframe')).toBeNull()
@@ -296,7 +373,7 @@ it('编辑当前站点时失焦校验，切换为新窗口后关闭旧标签并�
 it('跨域加载即使触发 load 也可重试、在新窗口打开或切换为默认外链', async () => {
   const open = vi.spyOn(window, 'open').mockReturnValue(null)
   const site = { ...defaultSites[0]!, url: 'https://example.org/ci' }
-  localStorage.setItem('web-home:v1', JSON.stringify({ sites: [site] }))
+  updateDirectory({ revision: 1, sites: [site] })
   const { user } = setup()
   await user.click(button(jenkins))
   const frame = screen.getByTitle(jenkins)
@@ -315,14 +392,14 @@ it('跨域加载即使触发 load 也可重试、在新窗口打开或切换为�
 
 it('关闭跨域提示后，同一会话重新打开该站点会保留关闭状态', async () => {
   const site = { ...defaultSites[0]!, url: 'https://example.org/ci' }
-  localStorage.setItem('web-home:v1', JSON.stringify({ sites: [site] }))
+  updateDirectory({ revision: 1, sites: [site] })
   const { user, unmount } = setup()
   await user.click(button(jenkins))
   await user.click(button('关闭提示'))
   await user.click(button('刷新'))
   expect(screen.queryByRole('status')).toBeNull()
   unmount()
-  render(<App />)
+  render(<App initialDirectory={readDirectory()} />)
   expect(screen.queryByRole('status')).toBeNull()
 })
 
@@ -330,10 +407,8 @@ it('旧数据的外链标签自动清理，批量及本组打开提示跳过数�
   const sites = defaultSites.map((site) =>
     site.name === jenkins ? { ...site, mode: 'external' } : site,
   )
-  localStorage.setItem(
-    'web-home:v1',
-    JSON.stringify({ sites, tabs: ['jenkins'], active: 'jenkins' }),
-  )
+  updateDirectory({ revision: 1, sites })
+  localStorage.setItem('web-home:v1', JSON.stringify({ tabs: ['jenkins'], active: 'jenkins' }))
   const { user } = setup()
   expect(screen.getAllByRole('tab')).toEqual([home()])
   expect(within(button(jenkins).closest('article')!).getAllByRole('button')).toHaveLength(3)
@@ -350,17 +425,15 @@ it('旧数据的外链标签自动清理，批量及本组打开提示跳过数�
   await user.click(screen.getByRole('menuitem', { name: '恢复默认网站' }))
   await user.click(button('确认恢复'))
   expect(screen.getAllByRole('tab')).toHaveLength(1)
-  await user.click(button(jenkins))
-  expect(tab(jenkins)).toBeVisible()
+  expect(screen.getAllByRole('article')).toHaveLength(13)
+  await user.click(button('个人工作台'))
+  expect(tab('个人工作台')).toBeVisible()
 })
 
 it('全部为新窗口模式的分组提供反馈，悬停保留提示，移开后自动消失', () => {
   vi.useFakeTimers()
-  localStorage.setItem(
-    'web-home:v1',
-    JSON.stringify({ sites: [{ ...defaultSites[0], mode: 'external' }] }),
-  )
-  render(<App />)
+  updateDirectory({ revision: 1, sites: [{ ...defaultSites[0], mode: 'external' }] })
+  render(<App initialDirectory={readDirectory()} />)
   fireEvent.click(button('全部打开'))
   const toast = screen.getByRole('status')
   expect(toast).toHaveTextContent('这些网站仅支持新窗口打开，请逐个点击')
@@ -374,7 +447,7 @@ it('全部为新窗口模式的分组提供反馈，悬停保留提示，移开�
 
 it('六秒超时后重试，加载完成后进度与提示消失', () => {
   vi.useFakeTimers()
-  render(<App />)
+  render(<App initialDirectory={readDirectory()} />)
   fireEvent.click(button(jenkins))
   expect(screen.getByRole('progressbar')).toBeInTheDocument()
   act(() => vi.advanceTimersByTime(5999))
@@ -445,14 +518,15 @@ it('生产模式默认隐藏环境徽标', () => {
   expect(screen.queryByRole('button', { name: /查看配置/ })).toBeNull()
 })
 
-it('默认深色，预览不可交互，图标失败回退，明确禁止嵌入的网站直接外开', async () => {
+it('默认浅色，预览不可交互，图标失败回退，明确禁止嵌入的网站直接外开', async () => {
   const open = vi.spyOn(window, 'open').mockReturnValue(null)
   const sites = defaultSites.map((site) =>
     site.id === 'gitlab' ? { ...site, embeddable: false } : site,
   )
-  localStorage.setItem('web-home:v1', JSON.stringify({ sites, tabs: ['gitlab'] }))
+  updateDirectory({ revision: 1, sites })
+  localStorage.setItem('web-home:v1', JSON.stringify({ tabs: ['gitlab'] }))
   const { user, container } = setup()
-  expect(container.firstElementChild).toHaveClass('dark')
+  expect(container.firstElementChild).toHaveClass('light')
   expect(container.querySelectorAll('.preview iframe')).toHaveLength(7)
   const preview = screen.getByTitle(jenkins + '预览')
   expect(preview).toHaveAttribute('width', '1280')
@@ -478,7 +552,8 @@ it('直达网址复用临时标签，关闭后不留在首页', async () => {
     expect(screen.getAllByRole('article')).toHaveLength(8)
   }
   await user.click(button('关闭 ' + host))
-  expect(JSON.parse(localStorage.getItem('web-home:v1')!).sites).toHaveLength(8)
+  expect(JSON.parse(localStorage.getItem('web-home:v2')!).sites).toEqual([])
+  expect(readDirectory().revision).toBe(1)
 })
 
 it('同源网址自动填入网页标题及声明的图标', async () => {
@@ -486,7 +561,7 @@ it('同源网址自动填入网页标题及声明的图标', async () => {
     headers: { 'Content-Type': 'text/html' },
   })
   Object.defineProperty(response, 'url', { value: location.origin + '/docs/project' })
-  vi.spyOn(window, 'fetch').mockResolvedValue(response)
+  vi.mocked(window.fetch).mockResolvedValueOnce(response)
   const { user } = setup()
   await user.click(button('添加网站'))
   await user.type(screen.getByLabelText('网址'), '/docs/project')
@@ -534,7 +609,7 @@ it('局域网扫描弹窗支持发现网站并一键添加至首页', async () =
   onTestFinished(() => {
     globalThis.EventSource = origES
   })
-  vi.spyOn(window, 'fetch').mockResolvedValue(
+  vi.mocked(window.fetch).mockResolvedValueOnce(
     new Response(
       JSON.stringify({
         subnets: [{ subnet: '192.168.1.0/24', address: '192.168.1.10', name: 'eth0' }],

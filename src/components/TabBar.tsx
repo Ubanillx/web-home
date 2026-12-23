@@ -45,6 +45,8 @@ type BarProps = Navigation & {
   edit: (site: Site) => void
   dark: boolean
   toggleTheme: () => void
+  followsSystem: boolean
+  followSystem: () => void
 }
 
 function SwitchMenu({
@@ -312,6 +314,10 @@ export function TabBar(props: BarProps) {
             {dark ? <SunIcon /> : <MoonIcon />}
             {dark ? '浅色模式' : '深色模式'}
           </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={props.followSystem}>
+            {props.followsSystem && <CheckIcon />}
+            跟随系统
+          </DropdownMenu.Item>
           <DropdownMenu.Separator />
           <DropdownMenu.Item onSelect={() => setConfigOpen(true)}>
             <GearIcon />
@@ -332,7 +338,7 @@ export function TabBar(props: BarProps) {
         <AlertDialog.Content className="sheet" maxWidth="400px">
           <AlertDialog.Title mb="0">恢复默认网站？</AlertDialog.Title>
           <AlertDialog.Description className="sheet-body" size="2">
-            会重置首页网站并关闭所有标签，自定义内容将丢失。
+            所有人的首页都会恢复为最初的 13 个网站。自定义网站将被移除，当前窗口的标签会全部关闭。
           </AlertDialog.Description>
           <footer>
             <AlertDialog.Cancel>

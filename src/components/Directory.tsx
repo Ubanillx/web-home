@@ -33,9 +33,11 @@ type Props = {
   hidden: boolean
   openSite: (site: Site) => void
   openTabs: (sites: Site[]) => void
-  save: (site: Site) => void
+  saveError: string
+  stale: boolean
+  save: (site: Site) => Promise<boolean>
   addSites: (sites: Site[]) => void
-  remove: (id: string) => void
+  remove: (id: string) => Promise<boolean>
   openAddress: (url: string) => void
 }
 
@@ -47,6 +49,8 @@ export function Directory({
   hidden,
   openSite,
   openTabs,
+  stale,
+  saveError,
   save,
   addSites,
   remove,
@@ -250,8 +254,10 @@ export function Directory({
           groups={names}
           selectedGroups={activeGroups}
           close={() => setEditor(null)}
-          save={(site) => {
-            save(site)
+          stale={stale}
+          saveError={saveError}
+          save={async (site) => {
+            if (!(await save(site))) return false
             setQuery('')
             const savedGroups = siteGroups(site)
             if (activeGroups.length && !savedGroups.some((item) => activeGroups.includes(item))) {
@@ -264,10 +270,12 @@ export function Directory({
                 .querySelector(`[data-site-id="${site.id}"]`)
                 ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }),
             )
+            return true
           }}
-          remove={(id) => {
-            remove(id)
+          remove={async (id) => {
+            if (!(await remove(id))) return false
             clear()
+            return true
           }}
         />
       )}

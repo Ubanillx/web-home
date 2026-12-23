@@ -1,4 +1,5 @@
 .next/
+data/
 next-env.d.ts
 .git
 node_modules

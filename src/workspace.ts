@@ -1,92 +1,43 @@
-import { canEmbed, defaultSites, validUrl, type Site } from '@/config/sites'
+import { canEmbed, isSite, type SharedDirectory, type Site } from '@/config/sites'
 
-export type Workspace = {
-  sites: Site[]
+export type Workspace = SharedDirectory & {
   tabs: string[]
   active: string | null
-  theme: 'light' | 'dark'
 }
 
-const storageKey = 'web-home:v1'
-export const initialWorkspace: Workspace = {
-  sites: defaultSites,
-  tabs: [],
-  active: null,
-  theme: 'dark',
+const storageKey = 'web-home:v2'
+
+export function applyDirectory(state: Workspace, directory: SharedDirectory): Workspace {
+  const ids = new Set(directory.sites.map((site) => site.id))
+  const temporary = state.sites.filter((site) => site.temporary && !ids.has(site.id))
+  const sites = [...directory.sites, ...temporary]
+  const available = new Set(sites.filter(canEmbed).map((site) => site.id))
+  const tabs = state.tabs.filter((id) => available.has(id))
+  const active = state.active && tabs.includes(state.active) ? state.active : null
+  return keepTabs({ ...directory, sites, tabs, active })
 }
 
-function isSite(value: unknown): value is Site {
-  if (!value || typeof value !== 'object') return false
-  const site = value as Partial<Site>
-  return (
-    typeof site.id === 'string' &&
-    /^[\w-]+$/.test(site.id) &&
-    typeof site.name === 'string' &&
-    !!site.name.trim() &&
-    typeof site.group === 'string' &&
-    !!site.group.trim() &&
-    (site.groups === undefined ||
-      (Array.isArray(site.groups) &&
-        site.groups.length > 0 &&
-        site.groups.every((item) => typeof item === 'string' && !!item.trim()))) &&
-    typeof site.url === 'string' &&
-    validUrl(site.url) &&
-    (site.mode === 'iframe' || site.mode === 'external') &&
-    (site.favicon === undefined || (typeof site.favicon === 'string' && validUrl(site.favicon))) &&
-    (site.temporary === undefined || typeof site.temporary === 'boolean') &&
-    (site.embeddable === undefined || typeof site.embeddable === 'boolean') &&
-    [site.host, site.description].every((field) => field === undefined || typeof field === 'string')
-  )
-}
-
-export function readWorkspace(): Workspace {
+export function readWorkspace(directory: SharedDirectory): Workspace {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '{}')
-    const sites: Site[] = saved.sites ?? defaultSites
-    if (!Array.isArray(sites) || !sites.every(isSite)) return initialWorkspace
-    const legacyMap: Record<string, string> = {
-      研发与构建: '开发',
-      研发: '开发',
-      监控与运维: '运维',
-      基础设施: '运维',
-      设施: '运维',
-      文档与协作: '业务',
-      协作: '业务',
-    }
-    const mapGroup = (name: string) => legacyMap[name] ?? name
-    const migrated =
-      sites === defaultSites
-        ? sites
-        : sites.map((site) => {
-            const mappedGroups = [
-              ...new Set((site.groups?.length ? site.groups : [site.group]).map(mapGroup)),
-            ]
-            return {
-              ...site,
-              group: mappedGroups[0]!,
-              groups: mappedGroups,
-            }
-          })
-    const ids = new Map(migrated.map((site) => [site.id, canEmbed(site)]))
-    if (ids.size !== sites.length) return initialWorkspace
-    const tabs = Array.isArray(saved.tabs)
-      ? [...new Set<string>(saved.tabs)].filter((id) => ids.get(id))
+    const saved = JSON.parse(
+      localStorage.getItem(storageKey) ?? localStorage.getItem('web-home:v1') ?? '{}',
+    )
+    const sites: Site[] = Array.isArray(saved.sites)
+      ? saved.sites.filter((site: unknown) => isSite(site) && site.temporary)
       : []
-    return keepTabs({
-      sites: migrated,
-      tabs,
-      active: tabs.includes(saved.active) ? saved.active : null,
-      theme: saved.theme === 'light' ? 'light' : 'dark',
-    })
+    const tabs = Array.isArray(saved.tabs) ? [...new Set<string>(saved.tabs)] : []
+    return applyDirectory({ ...directory, sites, tabs, active: saved.active }, directory)
   } catch {
-    return initialWorkspace
+    return { ...directory, tabs: [], active: null }
   }
 }
 
-export function saveWorkspace(workspace: Workspace) {
+export function saveWorkspace({ sites, tabs, active }: Workspace) {
   try {
-    const sites = workspace.sites === defaultSites ? undefined : workspace.sites
-    localStorage.setItem(storageKey, JSON.stringify({ ...workspace, sites }))
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({ tabs, active, sites: sites.filter((site) => site.temporary) }),
+    )
   } catch {
     // The session still works in browsers that disable local storage.
   }

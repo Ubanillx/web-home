@@ -20,106 +20,57 @@ export function siteGroups(site: Pick<Site, 'group' | 'groups'>): string[] {
   return unique.length ? unique : [groups[0]!]
 }
 
-export const defaultSites: Site[] = [
-  {
-    id: 'jenkins',
-    name: 'Jenkins CI',
-    group: '开发',
-    groups: ['开发', '运维'],
-    description: '持续集成与自动化构建',
-    host: 'ci.intra.example.com',
-    url: '/demo/jenkins.html',
-    favicon: '/demo/icons/jenkins.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'gitlab',
-    name: 'GitLab 代码库',
-    group: '开发',
-    groups: ['开发'],
-    description: '代码托管与合并请求',
-    host: 'git.intra.example.com',
-    url: '/demo/gitlab.html',
-    favicon: '/demo/icons/gitlab.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'grafana',
-    name: 'Grafana 监控大盘',
-    group: '运维',
-    groups: ['运维'],
-    description: '服务指标与告警趋势',
-    host: 'grafana.intra.example.com',
-    url: '/demo/grafana.html',
-    favicon: '/demo/icons/grafana.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'release',
-    name: '发布审批台',
-    group: '业务',
-    groups: ['业务', '运维'],
-    description: '变更审核与上线记录',
-    host: 'release.intra.example.com',
-    url: '/demo/release.html',
-    favicon: '/demo/icons/release.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'confluence',
-    name: 'Confluence 知识库',
-    group: '业务',
-    groups: ['业务'],
-    description: '团队文档与技术规范',
-    host: 'wiki.intra.example.com',
-    url: '/demo/confluence.html',
-    favicon: '/demo/icons/confluence.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'jira',
-    name: 'Jira 项目看板',
-    group: '业务',
-    groups: ['业务'],
-    description: '需求排期与缺陷跟踪',
-    host: 'jira.intra.example.com',
-    url: '/demo/jira.html',
-    favicon: '/demo/icons/jira.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'harbor',
-    name: 'Harbor 镜像仓库',
-    group: '运维',
-    groups: ['运维'],
-    description: '容器镜像与版本管理',
-    host: 'harbor.intra.example.com',
-    url: '/demo/harbor.html',
-    favicon: '/demo/icons/harbor.svg',
-    mode: 'iframe',
-  },
-  {
-    id: 'cmdb',
-    name: 'CMDB 资产台账',
-    group: '运维',
-    groups: ['运维'],
-    description: '主机资产与配置清单',
-    host: 'cmdb.intra.example.com',
-    url: '/demo/cmdb.html',
-    favicon: '/demo/icons/cmdb.svg',
-    mode: 'iframe',
-  },
-]
+export type SharedDirectory = {
+  revision: number
+  sites: Site[]
+}
+
+export function isSite(value: unknown): value is Site {
+  if (!value || typeof value !== 'object') return false
+  const site = value as Partial<Site>
+  return (
+    typeof site.id === 'string' &&
+    /^[\w-]+$/.test(site.id) &&
+    typeof site.name === 'string' &&
+    !!site.name.trim() &&
+    typeof site.group === 'string' &&
+    !!site.group.trim() &&
+    (site.groups === undefined ||
+      (Array.isArray(site.groups) &&
+        site.groups.length > 0 &&
+        site.groups.every((item) => typeof item === 'string' && !!item.trim()))) &&
+    typeof site.url === 'string' &&
+    validUrl(site.url) &&
+    (site.mode === 'iframe' || site.mode === 'external') &&
+    (site.favicon === undefined || (typeof site.favicon === 'string' && validUrl(site.favicon))) &&
+    (site.temporary === undefined || typeof site.temporary === 'boolean') &&
+    (site.embeddable === undefined || typeof site.embeddable === 'boolean') &&
+    [site.host, site.description].every((field) => field === undefined || typeof field === 'string')
+  )
+}
+
+export function isDirectory(value: unknown): value is SharedDirectory {
+  if (!value || typeof value !== 'object') return false
+  const { revision, sites } = value as Partial<SharedDirectory>
+  return (
+    typeof revision === 'number' &&
+    Number.isSafeInteger(revision) &&
+    revision >= 0 &&
+    Array.isArray(sites) &&
+    sites.every((site) => isSite(site) && !site.temporary) &&
+    new Set(sites.map((site) => site.id)).size === sites.length
+  )
+}
 
 export function validUrl(value: string) {
   if (!/^(https?:\/\/[^/]|\/(?!\/))/i.test(value) || /[\s\\]/.test(value)) return false
-  if (!URL.canParse(value, window.location.origin)) return false
-  const address = new URL(value, window.location.origin)
+  if (!URL.canParse(value, 'http://localhost')) return false
+  const address = new URL(value, 'http://localhost')
   return !address.username && !address.password
 }
 
 export function hostName(site: Site) {
-  return site.host || new URL(site.url, window.location.origin).host
+  return site.host || (site.url.startsWith('/') ? site.url : new URL(site.url).host)
 }
 
 export function matches(site: Site, query: string) {
@@ -147,11 +98,8 @@ export function canEmbed(site: Site) {
 
 export function siteIcon(site: Pick<Site, 'url' | 'favicon'>) {
   if (site.favicon) return site.favicon
-  const address = new URL(site.url, location.origin)
-  if (address.origin === location.origin) {
-    return defaultSites.find((item) => item.url === address.pathname)?.favicon
-  }
-  return new URL('/favicon.ico', address).href
+  if (site.url.startsWith('/')) return undefined
+  return new URL('/favicon.ico', site.url).href
 }
 
 export function createId() {

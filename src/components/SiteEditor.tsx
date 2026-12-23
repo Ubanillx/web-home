@@ -9,11 +9,23 @@ type Props = {
   groups: string[]
   selectedGroups: string[]
   close: () => void
-  save: (site: Site) => void
-  remove: (id: string) => void
+  stale: boolean
+  saveError: string
+  save: (site: Site) => Promise<boolean>
+  remove: (id: string) => Promise<boolean>
 }
 
-export function SiteEditor({ site, groups, selectedGroups, close, save, remove }: Props) {
+export function SiteEditor({
+  site,
+  groups,
+  selectedGroups,
+  close,
+  save,
+  remove,
+  saveError,
+  stale,
+}: Props) {
+  const [saving, setSaving] = useState(false)
   const urlField = useRef<HTMLInputElement>(null)
   const [trigger] = useState(() => document.activeElement)
   const [customName, setName] = useState<string>()
@@ -118,8 +130,9 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
       onBlur: () => setTouched((prev) => ({ ...prev, [field]: true })),
     }
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (stale || saving) return
     const form = event.currentTarget
     const data = new FormData(form)
     const read = (key: string) => String(data.get(key) ?? '').trim()
@@ -129,7 +142,8 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
       form.querySelector<HTMLInputElement>('[name="' + first + '"]')?.focus()
       return
     }
-    save({
+    setSaving(true)
+    const saved = await save({
       id: site?.id ?? createId(),
       name: name.trim(),
       url: address,
@@ -141,13 +155,14 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
       embeddable: sameUrl ? site.embeddable : detected?.embeddable,
       mode: read('mode') === 'external' ? 'external' : 'iframe',
     })
-    close()
+    setSaving(false)
+    if (saved) close()
   }
   return (
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open && !saving) close()
       }}
     >
       <Dialog.Content
@@ -173,6 +188,13 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
           </Dialog.Close>
         </div>
         <form id="site-form" className="sheet-body" onSubmit={submit} noValidate>
+          {stale || saveError ? (
+            <span role="alert">
+              {stale ? '其他人已更新导航，请关闭弹窗后重新编辑。' : saveError}
+            </span>
+          ) : (
+            <span>保存后，所有人都能看到这项修改。</span>
+          )}
           <label>
             网址
             <input
@@ -279,12 +301,14 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
           {site && !site.temporary && (
             <AlertDialog.Root>
               <AlertDialog.Trigger>
-                <button className="action danger">删除网站</button>
+                <button className="action danger" disabled={saving || stale}>
+                  删除网站
+                </button>
               </AlertDialog.Trigger>
               <AlertDialog.Content className="sheet" maxWidth="400px">
                 <AlertDialog.Title mb="0">删除「{site.name}」？</AlertDialog.Title>
                 <AlertDialog.Description size="2" className="sheet-body">
-                  删除后将从首页移除，并关闭对应标签。
+                  所有人的首页都会移除这个网站，并关闭对应标签。
                 </AlertDialog.Description>
                 <footer>
                   <AlertDialog.Cancel>
@@ -293,9 +317,11 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
                   <AlertDialog.Action>
                     <button
                       className="action destructive"
-                      onClick={() => {
-                        remove(site.id)
-                        close()
+                      onClick={async () => {
+                        setSaving(true)
+                        const removed = await remove(site.id)
+                        setSaving(false)
+                        if (removed) close()
                       }}
                     >
                       确认删除
@@ -308,8 +334,13 @@ export function SiteEditor({ site, groups, selectedGroups, close, save, remove }
           <Dialog.Close>
             <button className="action secondary">取消</button>
           </Dialog.Close>
-          <button className="action primary" form="site-form" type="submit">
-            保存
+          <button
+            className="action primary"
+            form="site-form"
+            type="submit"
+            disabled={saving || stale}
+          >
+            {saving ? '保存中…' : '保存'}
           </button>
         </footer>
       </Dialog.Content>

@@ -16,35 +16,20 @@ pnpm dev
 
 ## 使用说明
 
-- **首页浏览与多选分类**：首页默认使用深色模式，可在顶栏切换浅色或深色。按可视范围自动加载 1280 × 800 网站缩略预览；支持「全部、业务、开发、运维、外站」多选筛选及关键词搜索，点击「全部打开」或「打开 (N)」即可批量打开，已有标签会自动复用。
+- **首页浏览与多选分类**：首页默认跟随系统明暗变化。顶栏可手动切换当前浏览器的主题，在「更多 → 跟随系统」中恢复自动切换。按可视范围自动加载 1280 × 800 网站缩略预览；支持「全部、业务、开发、运维、外站」多选筛选及关键词搜索，点击「全部打开」或「打开 (N)」即可批量打开，已有标签会自动复用。
 - **局域网扫描**：当前 Next.js 版本保留弹窗，扫描服务尚未接入。已知网址可通过「添加网站」收录。
 - **搜索框直达**：在搜索框输入 `192.168.1.20:8080` 或完整网址后回车，可直接打开页面。未收录的网址会以临时标签打开，需要保存时可在「更多 → 添加到首页」中收录；关闭临时标签不会留在首页。
 - **多标签管理**：点击标签切换，中键或点击 `×` 关闭单个标签；标签聚焦时可用左右方向键、Home、End 和 Delete 操作。点击「已开标签」菜单可切换网站、关闭其他或关闭全部标签。
 - **快速切换与网页全屏**：按 Ctrl+K（macOS 为 ⌘K）或点击顶栏「快速切换」打开面板，支持上下键选择与回车打开，输入“首页”或“home”可返回首页。点击「网页全屏」会铺满浏览器窗口并隐藏顶栏，底部悬浮栏支持切站、刷新、收起和退出（也可按 Esc 退出）。
-- **状态保持与本地存储**：切换标签会保留页面内的输入和滚动位置；仅在刷新、修改网址、关闭标签或刷新整个页面时重新加载。自定义网站、深浅主题和已开标签保存在浏览器的 `localStorage`（键名 `web-home:v1`）。
+- **个人标签**：切换标签会保留页面内的输入和滚动位置。浏览器仅在 `web-home:v2` 中记录已开标签、当前标签和临时网址。首次加载会从旧版恢复仍有效的标签，旧版网站列表和主题不会覆盖服务器数据。
 
-## 演示与接入真实网站
+## 共享网址导航
 
-默认自带八个可交互演示页（配置在 `src/config/sites.ts`，页面位于 `public/demo/`），卡片中显示的 `*.intra.example.com` 仅作展示。点击「添加网站」支持填写完整网址或以单个斜杠开头的相对路径，可多选分类或添加新分类；输入同源网址时，会自动读取网页标题和图标。
+首页从服务器读取同一份目录。首次运行时会按 `src/config/defaultSites.ts` 初始化 13 个网站。添加、修改、删除、切换打开方式和恢复默认网站都会影响所有访问者。前台页面每 10 秒和重新获得焦点时刷新，编辑期间暂停刷新。保存时如果目录已有新版本，页面会提示重新核对。
 
-在网站卡片标题右侧（桌面端悬停显示、移动端常驻）可编辑或在新窗口打开。删除和「更多 → 恢复默认网站」都需要二次确认。
+单进程服务将数据写入 `data/directory.json`，支持用 `NAV_DATA_DIR` 指定可写的绝对目录。Jenkins 发布时各版本的 `data` 都链接到站点根目录下的共享目录，切换版本时会保留数据。备份时请保存该文件。WeKnora 问答助手的完整嵌入链接由服务器保存。全新环境需在「编辑网站」中填入对应渠道的完整分享链接。
 
-统一部署时，修改 `src/config/sites.ts` 中的 `defaultSites` 后重新构建即可，每项使用唯一的字母数字、下划线或连字符 ID：
-
-```ts
-{
-  id: 'jenkins',
-  name: 'Jenkins CI',
-  group: '开发',
-  groups: ['开发', '运维'],
-  url: 'https://ci.intra.example.com/',
-  favicon: '/demo/icons/jenkins.svg',
-  description: '持续集成与自动化构建',
-  mode: 'iframe',
-}
-```
-
-浏览器已有自定义记录时，会优先使用本地列表。若目标网站禁止被 iframe 嵌入（如设置了 `X-Frame-Options` 或 CSP `frame-ancestors`），可将打开方式设为 `mode: 'external'`，或在打开后通过顶部提示栏点击「新窗口打开」或「设为新窗口打开」。
+点击「添加网站」支持填写完整网址或以单个斜杠开头的相对路径，可多选分类或添加新分类。若目标网站禁止被 iframe 嵌入（如设置了 `X-Frame-Options` 或 CSP `frame-ancestors`），可将打开方式设为 `mode: 'external'`，或在打开后通过顶部提示栏点击「新窗口打开」或「设为新窗口打开」。
 
 ## 环境与构建
 
@@ -60,7 +45,7 @@ pnpm dev
 
 ## 目录与测试
 
-- `src/app/layout.tsx` 引入全局样式及品牌图标。`src/app/page.tsx` 渲染工作台。服务端和浏览器首次渲染使用相同默认值，挂载后读取保存的工作区。
+- `src/app/layout.tsx` 引入全局样式及品牌图标。`src/app/page.tsx` 渲染工作台。服务端首屏读取共享目录，挂载后恢复个人标签。
 - `src/app/healthz/route.ts` 返回纯文本 `ok`，`src/app/api/health/route.ts` 返回 `{"status":"ok"}`。两者均通过 Node.js 动态响应。
 - `pnpm typecheck`、`pnpm lint`、`pnpm format:check` 分别检查类型、代码和格式。`pnpm lint:fix` 和 `pnpm format` 自动修复。
 - `pnpm test` 监听文件变化，`pnpm test:run` 单次运行，`pnpm test:coverage` 生成覆盖率。`pnpm test:ci` 同时生成 `reports/junit.xml`。原本地扫描器测试与工作台的模拟数据用例保留在测试套件中。
@@ -69,7 +54,7 @@ pnpm dev
 
 ```sh
 docker build --build-arg BUILD_MODE=production -t web-home:prod .
-docker run --rm -p 8088:3000 web-home:prod
+docker run --rm -p 8088:3000 -v web-home-data:/app/data web-home:prod
 ```
 
 `BUILD_MODE` 可选 development、test、production。构建会将 `public/` 与 `.next/static/` 复制进 `.next/standalone/`。运行镜像使用 Node.js 24 Alpine，以 node 用户运行 `server.js`，通过 `/healthz` 检查服务状态。

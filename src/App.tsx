@@ -1,36 +1,67 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHydrated } from '@/components/useHydrated'
+import { useThemePreference } from '@/components/useThemePreference'
 import { Theme } from '@radix-ui/themes'
-import { canEmbed, createId, openWindow, siteGroups, type Site } from '@/config/sites'
-import { closeTab, keepTabs, initialWorkspace, readWorkspace, saveWorkspace } from '@/workspace'
+import {
+  canEmbed,
+  createId,
+  openWindow,
+  siteGroups,
+  isDirectory,
+  type SharedDirectory,
+  type Site,
+} from '@/config/sites'
+import { closeTab, keepTabs, applyDirectory, readWorkspace, saveWorkspace } from '@/workspace'
 import { TabBar, FullscreenControls } from '@/components/TabBar'
 import { Directory } from '@/components/Directory'
 import { SiteFrame } from '@/components/SiteFrame'
 import { QuickSwitch } from '@/components/QuickSwitch'
 import { BatchFeedback } from '@/components/BatchFeedback'
 
-export default function App() {
+type Props = { initialDirectory: SharedDirectory }
+type Change = { sites: Site[] } | { restore: true }
+
+export default function App({ initialDirectory }: Props) {
   const hydrated = useHydrated()
   if (hydrated && window.frameElement?.hasAttribute('data-workbench-site')) {
     return <p>该网址指向当前导航页本身，请换一个网址。</p>
   }
 
-  // Remount once after hydration so saved tabs and theme initialize together.
-  return <Workbench key={hydrated ? 'browser' : 'server'} hydrated={hydrated} />
+  return (
+    <Workbench
+      key={hydrated ? 'browser' : 'server'}
+      hydrated={hydrated}
+      initialDirectory={initialDirectory}
+    />
+  )
 }
 
-function Workbench({ hydrated }: { hydrated: boolean }) {
-  const [state, setState] = useState(hydrated ? readWorkspace : initialWorkspace)
-  const [fullscreen, setFullscreen] = useState(false)
+function Workbench({ hydrated, initialDirectory }: Props & { hydrated: boolean }) {
+  const [state, setState] = useState(() =>
+    hydrated
+      ? readWorkspace(initialDirectory)
+      : { ...initialDirectory, tabs: [] as string[], active: null },
+  )
+  const [expanded, setFullscreen] = useState(false)
+  const writing = useRef(false)
+  const [saveError, setSaveError] = useState('')
   const [quick, setQuick] = useState(false)
-  const [editor, setEditor] = useState<Site | 'new' | null>(null)
+  const [editor, showEditor] = useState<Site | 'new' | null>(null)
+  function setEditor(site: Site | 'new' | null) {
+    setSaveError('')
+    showEditor(site)
+  }
   const [directoryVersion, setDirectoryVersion] = useState(0)
   const [feedback, setFeedback] = useState<{ message: string } | null>(null)
   const clearFeedback = useCallback(() => setFeedback(null), [])
   const [revisions, setRevisions] = useState<Record<string, number>>({})
-  const { sites, tabs, active, theme } = state
+  const { sites, tabs, active } = state
+  const { theme, preference, setPreference } = useThemePreference(hydrated)
+  const fullscreen = expanded && !!active
+  if (expanded && !active) setFullscreen(false)
+  const sharedSites = sites.filter((site) => !site.temporary)
   const byId = new Map(sites.map((site) => [site.id, site]))
   const opened = tabs.map((id) => byId.get(id)!)
   const current = active ? byId.get(active) : undefined
@@ -38,6 +69,72 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
   useEffect(() => {
     if (hydrated) saveWorkspace(state)
   }, [hydrated, state])
+  useEffect(() => {
+    if (!hydrated || editor) return
+    const controller = new AbortController()
+    async function sync() {
+      if (document.hidden || writing.current) return
+      try {
+        const response = await fetch('/api/directory', {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        if (!response.ok) return
+        const directory = await response.json()
+        if (controller.signal.aborted || !isDirectory(directory)) return
+        setState((prev) =>
+          directory.revision > prev.revision ? applyDirectory(prev, directory) : prev,
+        )
+      } catch {
+        // Retry on focus or the next interval with the last confirmed directory visible.
+      }
+    }
+    const timer = window.setInterval(sync, 10000)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [hydrated, editor])
+
+  async function commit(change: Change) {
+    if (writing.current) return false
+    writing.current = true
+    setSaveError('')
+    try {
+      const response = await fetch('/api/directory', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: state.revision, ...change }),
+        signal: AbortSignal.timeout(10000),
+      })
+      const directory = await response.json()
+      if (!isDirectory(directory) || (!response.ok && response.status !== 409)) throw new Error()
+      setState((prev) => {
+        if (directory.revision < prev.revision) return prev
+        if (response.ok && 'restore' in change) return { ...directory, tabs: [], active: null }
+        return applyDirectory(prev, directory)
+      })
+      if (response.status === 409) {
+        const message = '其他人已更新导航，请核对最新内容后再修改。'
+        if (editor) setSaveError(message)
+        else setFeedback({ message })
+        return false
+      }
+      return true
+    } catch {
+      const message = '保存失败，请检查网络后重试。'
+      if (editor) setSaveError(message)
+      else setFeedback({ message })
+      return false
+    } finally {
+      writing.current = false
+    }
+  }
+
   const shortcut = useCallback((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -109,15 +206,13 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
     }))
   }
 
-  function saveSite(site: Site, customFeedback?: string) {
+  async function saveSite(site: Site, customFeedback?: string) {
     const existing = byId.get(site.id)
     const isNew = !existing || !!existing.temporary
-    const updated = existing
-      ? sites.map((item) => (item.id === site.id ? site : item))
-      : [...sites, site]
-    const next = !canEmbed(site) ? closeTab(state, site.id) : state
-    if (!next.active) setFullscreen(false)
-    setState({ ...next, sites: updated })
+    const updated = isNew
+      ? [...sharedSites, site]
+      : sharedSites.map((item) => (item.id === site.id ? site : item))
+    if (!(await commit({ sites: updated }))) return false
     setFeedback({
       message:
         customFeedback ??
@@ -125,14 +220,13 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
           ? `已添加「${site.name}」到「${siteGroups(site).join('、')}」`
           : `已保存「${site.name}」`),
     })
+    return true
   }
 
-  function addSites(items: Site[]) {
+  async function addSites(items: Site[]) {
     if (!items.length) return
     const existing = new Set(
-      sites
-        .filter((site) => !site.temporary)
-        .map((site) => new URL(site.url, location.origin).href.replace(/\/$/, '')),
+      sharedSites.map((site) => new URL(site.url, location.origin).href.replace(/\/$/, '')),
     )
     const fresh = items.filter((item) => {
       const href = new URL(item.url, location.origin).href.replace(/\/$/, '')
@@ -141,7 +235,7 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
       return true
     })
     if (!fresh.length) return
-    setState((prev) => ({ ...prev, sites: [...prev.sites, ...fresh] }))
+    if (!(await commit({ sites: [...sharedSites, ...fresh] }))) return
     setFeedback({
       message:
         fresh.length === 1
@@ -151,7 +245,7 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
   }
 
   function removeSite(id: string) {
-    setState({ ...closeTab(state, id), sites: sites.filter((site) => site.id !== id) })
+    return commit({ sites: sharedSites.filter((site) => site.id !== id) })
   }
 
   function refresh() {
@@ -173,18 +267,22 @@ function Workbench({ hydrated }: { hydrated: boolean }) {
           closeAll={() => setState(keepTabs(state, [], null))}
           quick={() => setQuick(true)}
           edit={setEditor}
-          restore={() => {
+          restore={async () => {
+            if (!(await commit({ restore: true }))) return
             clearFeedback()
             setDirectoryVersion((version) => version + 1)
-            setState({ ...initialWorkspace, theme })
           }}
           dark={theme === 'dark'}
-          toggleTheme={() => setState({ ...state, theme: theme === 'light' ? 'dark' : 'light' })}
+          toggleTheme={() => setPreference(theme === 'light' ? 'dark' : 'light')}
+          followsSystem={preference === 'system'}
+          followSystem={() => setPreference('system')}
         />
         <main>
           <Directory
             key={directoryVersion}
-            sites={sites.filter((site) => !site.temporary)}
+            sites={sharedSites}
+            saveError={saveError}
+            stale={!!editor && editor !== 'new' && editor !== byId.get(editor.id)}
             openAddress={openAddress}
             tabs={tabs}
             hidden={!!current}

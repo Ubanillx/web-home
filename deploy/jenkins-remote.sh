@@ -111,6 +111,7 @@ if [[ $action == deploy ]]; then
     [[ $digest =~ ^[0-9a-fA-F]{64}$ ]]
     printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
   )
+  mkdir -p data
   mkdir "$work/site"
   tar -xzf "$upload/$archive" --no-same-owner -C "$work/site"
   if ! is_app "$work/site"; then
@@ -124,6 +125,7 @@ if [[ $action == deploy ]]; then
     cmp "$upload/$archive.sha256" "$next/.archive.sha256"
   else
     cp -- "$upload/$archive.sha256" "$work/site/.archive.sha256"
+    ln -s ../../data "$work/site/data"
     mv -T -- "$work/site" "$next"
   fi
 else
